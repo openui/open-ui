@@ -170,15 +170,19 @@ The `<rangegroup>` element presents child ranges as handles on a common track, w
 
 ### Content Model
 
-A `<rangegroup>` may contain an optional `<legend>` as its first element child, followed by [flow content](https://html.spec.whatwg.org/multipage/dom.html#flow-content), with these restrictions throughout the group's descendants:
+A `<rangegroup>` may contain an optional `<legend>` as its first element child, followed by [flow content](https://html.spec.whatwg.org/multipage/dom.html#flow-content).
+
+#### Content Restrictions
+
+The following restrictions apply throughout the group's descendants:
 
 - No nested `<rangegroup>` or `<form>` elements.
 - No [interactive content](https://html.spec.whatwg.org/multipage/dom.html#interactive-content) except `<input type="range">` handles and `<label>` elements for those handles, outside the group legend. Other input types, buttons, links, and other interactive widgets belong outside the group.
 - No `<iframe>`, `<embed>`, `<object>`, `<audio>`, or `<video>` elements, even without controls. Non-interactive images and SVG illustrations may accompany descriptions or labels.
-- No editing hosts or elements with a `tabindex` attribute except the range inputs. This also excludes making a supporting wrapper or custom element into an additional interactive control.
+- No editing hosts or elements with a `tabindex` attribute except the range inputs. These restrictions also apply to custom-element wrappers.
 - At most one direct-child `<legend>`, in the first position described above. Its content must be [phrasing content](https://html.spec.whatwg.org/multipage/dom.html#phrasing-content), with no interactive descendants, editing hosts, or descendants with `tabindex`. The exceptions for range inputs and their labels do not apply inside this legend.
 
-These restrictions apply alongside each descendant's own content model. They allow descriptions, `<output>`, labels, layout wrappers such as `<div>` and `<span>`, and non-interactive custom-element wrappers. Script-supporting elements remain permitted where HTML allows them. Only participating range inputs supply thumbs; supporting content does not become a thumb or a segment. Shadow-tree and slot participation remain a separate question in [#1542](https://github.com/openui/open-ui/issues/1542).
+These restrictions apply alongside each descendant's own content model. Script-supporting elements remain permitted where HTML allows them. Only participating range inputs supply thumbs; supporting content does not become a thumb or a segment. Shadow-tree and slot participation remain a separate question in [#1542](https://github.com/openui/open-ui/issues/1542).
 
 For example, the description and output below are supporting content, while the two wrapped inputs supply the handles:
 
@@ -196,9 +200,11 @@ For example, the description and output below are supporting content, while the 
 
 Authors update the output as the input values change. A separate exact-value number input, help link, or help button can be placed next to the group.
 
-#### Non-conforming Content
+#### Handling Non-conforming Content
 
-Non-conforming content does not cause the UA to remove, reparent, or make unrelated descendants inert. Non-range controls do not gain handles or count toward aggregate group disabledness. However, an explicit `disabled` attribute on the group follows fieldset-style inheritance for descendant form controls, including buttons, other input types, selects, textareas, and form-associated custom elements. Links and elements made focusable with `tabindex` are not disabled by this rule.
+Non-conforming content does not cause the UA to remove, reparent, or make unrelated descendants inert. Non-range controls do not gain handles or count toward aggregate group disabledness. However, an explicit `disabled` attribute on the `<rangegroup>` element follows fieldset-style inheritance for descendant form controls, including buttons, other input types, selects, textareas, and form-associated custom elements. Links and elements made focusable with `tabindex` are not disabled by this rule.
+
+Following [fieldset's caption and disabledness rules](https://html.spec.whatwg.org/multipage/form-elements.html#the-fieldset-element), the first direct-child `<legend>` in tree order supplies the group caption and the [disabledness exemption](#legend-contents), even when it is not the first element child. Later legends supply neither.
 
 For nested groups constructed by markup or script, the proposed recovery rule is nearest DOM-ancestor ownership: a range input supplies a thumb and contributes to aggregate disabledness only in its nearest `<rangegroup>`. Each group renders a separate slider with its own track and participating thumbs. Tab and Shift+Tab follow normal sequential focus navigation, including focusable thumbs in both groups. Arrow keys adjust the focused thumb within its owning group.
 
@@ -337,11 +343,11 @@ When a user navigates into a `<rangegroup>` for the first time (focusing the fir
 
 ## Disabled State
 
-The `<rangegroup>` element supports the `disabled` attribute with fieldset-style inheritance for descendant form controls, preserving each control's own `disabled` attribute. Only eligible range inputs provide thumbs and contribute to the group's aggregate disabledness. See the [content and recovery rules](#content-model).
+This proposal extends HTML's [disabled form-control rules](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#enabling-and-disabling-form-controls:-the-disabled-attribute) to `<rangegroup disabled>`, using [fieldset-style inheritance](https://html.spec.whatwg.org/multipage/form-elements.html#the-fieldset-element) for descendant form controls and preserving each control's own `disabled` attribute. Only eligible range inputs provide thumbs and contribute to the group's aggregate disabledness. See the [content and recovery rules](#content-model).
 
 ### Group-Level Disabling
 
-When the `disabled` attribute is set on a conforming `<rangegroup>`, the shared control becomes non-interactive. All participating thumbs are removed from the tab order, pointer interactions on the track and thumbs are ignored, and the participating range inputs are excluded from form submission. In non-conforming content, other disableable form controls inherit disabledness too; controls inside the first direct-child legend follow the [legend exception](#legend-contents). This does not make the subtree inert or disable links.
+Setting `disabled` on the `<rangegroup>` element disables descendant form controls, including those in non-conforming content, according to those rules and the [first-legend exception](#legend-contents). Pointer interactions on the shared track and participating thumbs are ignored. This does not make the subtree inert or disable links.
 
 ```html
 <rangegroup disabled>
