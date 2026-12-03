@@ -202,13 +202,11 @@ Authors update the output as the input values change. A separate exact-value num
 
 #### Handling Non-conforming Content
 
-Non-conforming content does not cause the UA to remove, reparent, or make unrelated descendants inert. Non-range controls do not gain handles or count toward aggregate group disabledness. However, an explicit `disabled` attribute on the `<rangegroup>` element follows fieldset-style inheritance for descendant form controls, including buttons, other input types, selects, textareas, and form-associated custom elements. Links and elements made focusable with `tabindex` are not disabled by this rule.
+Non-conforming content does not, by itself, cause the UA to remove or reparent descendants, or make them inert or unfocusable. Normal [disabledness rules](#disabled-state) still apply. Non-range controls do not gain handles; neither they nor non-participating range inputs contribute to the [all-thumbs-disabled condition](#all-thumbs-disabled).
 
 Following [fieldset's caption and disabledness rules](https://html.spec.whatwg.org/multipage/form-elements.html#the-fieldset-element), the first direct-child `<legend>` in tree order supplies the group caption and the [disabledness exemption](#legend-contents), even when it is not the first element child. Later legends supply neither.
 
-For nested groups constructed by markup or script, the proposed recovery rule is nearest DOM-ancestor ownership: a range input supplies a thumb and contributes to aggregate disabledness only in its nearest `<rangegroup>`. Each group renders a separate slider with its own track and participating thumbs. Tab and Shift+Tab follow normal sequential focus navigation, including focusable thumbs in both groups. Arrow keys adjust the focused thumb within its owning group.
-
-An explicitly disabled outer group also passes disabledness to controls in nested groups. Descendant form controls are exempt from each ancestor group's disabled contribution when they are inside that ancestor's first direct-child `<legend>`, following the fieldset precedent. An inner group's legend does not exempt a control from an outer group's disabledness. Controls' own `disabled` attributes and applicable disabled ancestor fieldsets still take effect.
+For nested groups constructed by markup or script, the proposed recovery rule is nearest DOM-ancestor ownership: a range input supplies a thumb and contributes to aggregate disabledness only in its nearest `<rangegroup>`. Each group renders a separate slider with its own track and participating thumbs. Tab and Shift+Tab follow normal sequential focus navigation, including focusable thumbs in both groups. Arrow keys adjust the focused thumb within its owning group. Disabledness across nested groups follows the [descendant inheritance rules](#descendant-disabledness).
 
 ### Empty `<rangegroup>`
 
@@ -343,11 +341,13 @@ When a user navigates into a `<rangegroup>` for the first time (focusing the fir
 
 ## Disabled State
 
-This proposal extends HTML's [disabled form-control rules](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#enabling-and-disabling-form-controls:-the-disabled-attribute) to `<rangegroup disabled>`, using [fieldset-style inheritance](https://html.spec.whatwg.org/multipage/form-elements.html#the-fieldset-element) for descendant form controls and preserving each control's own `disabled` attribute. Only eligible range inputs provide thumbs and contribute to the group's aggregate disabledness. See the [content and recovery rules](#content-model).
+This proposal extends HTML's [disabled form-control rules](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#enabling-and-disabling-form-controls:-the-disabled-attribute) to `<rangegroup>`, using [fieldset-style inheritance](https://html.spec.whatwg.org/multipage/form-elements.html#the-fieldset-element) for descendant form controls and preserving each control's own `disabled` attribute. The rules below apply to both conforming and non-conforming content.
 
 ### Group-Level Disabling
 
-Setting `disabled` on the `<rangegroup>` element disables descendant form controls, including those in non-conforming content, according to those rules and the [first-legend exception](#legend-contents). Pointer interactions on the shared track and participating thumbs are ignored. This does not make the subtree inert or disable links.
+A `<rangegroup>` is disabled when it has its own `disabled` attribute or inherits disabledness from a disabled ancestor `<fieldset>` or an explicitly disabled ancestor `<rangegroup>`, subject to the [first-legend exceptions](#legend-contents). The separate [all-thumbs-disabled condition](#all-thumbs-disabled) can also disable the group.
+
+Under this proposal, a disabled `<rangegroup>` is [actually disabled](https://html.spec.whatwg.org/multipage/semantics-other.html#concept-element-disabled) and matches `:disabled`. Pointer interactions on the shared track and participating thumbs are ignored.
 
 ```html
 <rangegroup disabled>
@@ -365,7 +365,11 @@ Setting `disabled` on the `<rangegroup>` element disables descendant form contro
 
 The track and all thumbs should be rendered in a visually distinct disabled style (e.g., reduced opacity) to communicate the non-interactive state.
 
-### Individual Thumb Disabling
+### Descendant Disabledness
+
+An explicit `disabled` attribute on a `<rangegroup>` disables descendant form controls, including range inputs, other input types, buttons, selects, textareas, and form-associated custom elements, subject to the [first-legend exception](#legend-contents). This inheritance crosses nested rangegroups rather than stopping at the nearest group. Controls' own `disabled` attributes and applicable disabled ancestor fieldsets still take effect.
+
+#### Individual Thumb Disabling
 
 The `disabled` attribute can also be set on individual `<input type="range">` elements within a `<rangegroup>`. A disabled thumb is locked at its current value, removed from the tab order, and cannot be moved by pointer or keyboard. Other thumbs in the group remain fully interactive.
 
@@ -383,23 +387,17 @@ The `disabled` attribute can also be set on individual `<input type="range">` el
 </rangegroup>
 ```
 
+#### Legend Contents
+
+`<fieldset disabled>` deliberately [does not disable form controls inside its first `<legend>`](https://html.spec.whatwg.org/multipage/form-elements.html#the-fieldset-element), which supports the "checkbox in the legend enables the fieldset" pattern. The [rangegroup content model](#content-model) requires non-interactive phrasing content in the group legend. For non-conforming markup, the proposed recovery rule follows fieldset: form controls inside the first direct-child legend do not receive disabledness from that rangegroup. Later legends and legends nested inside wrappers do not provide this exemption. Controls' own `disabled` attributes and applicable disabled ancestors remain effective. Range inputs inside the legend still participate.
+
+The exception is evaluated separately for each ancestor's disabled contribution. An inner group's legend does not exempt a control from an outer group's disabledness.
+
 ### All Thumbs Disabled
 
 If a `<rangegroup>` has at least one participating range input and **all** of its participating range inputs are disabled, whether individually or through inherited disabledness, the group itself is effectively disabled. An empty group is not automatically disabled.
 
 When all participating inputs are disabled, the group matches `:disabled` and its track uses disabled styling. This does not change the group's `disabled` attribute or propagate disabledness to other descendants.
-
-### State Persistence
-
-If a `<rangegroup>` is disabled and later re-enabled (by removing the `disabled` attribute), any child inputs that were individually disabled before the group was disabled retain their own `disabled` state. This matches the standard behavior of `<fieldset>` with its child form controls.
-
-### Legend Contents
-
-`<fieldset disabled>` deliberately [does not disable form controls inside its first `<legend>`](https://html.spec.whatwg.org/multipage/form-elements.html#the-fieldset-element), which supports the "checkbox in the legend enables the fieldset" pattern. The [rangegroup content model](#content-model) requires non-interactive phrasing content in the group legend. For non-conforming markup, the proposed recovery rule follows fieldset: form controls inside the first direct-child legend do not receive disabledness from that rangegroup. Later legends and legends nested inside wrappers do not provide this exemption. Controls' own `disabled` attributes and applicable disabled ancestors remain effective. Range inputs inside the legend still participate.
-
-### Progressive Enhancement
-
-This behavior aligns well with progressive enhancement. In a non-supporting browser, setting `disabled` on individual `<input type="range">` elements works as expected with standard HTML semantics. When `<rangegroup>` is supported, its `disabled` attribute provides the additional capability of disabling all handles at once.
 
 ## Progressive Enhancement
 
@@ -426,6 +424,8 @@ For example, consider a price range selector:
 **In a supporting browser:** This renders as a single slider track with two draggable handles, labeled "Minimum Price" and "Maximum Price", under a group heading of "Price Range". A `<rangegroup>` with one child range likewise still shows that unified slider (one thumb), not a collapsed or hidden control.
 
 **In a non-supporting browser:** This renders as two separate, standard `<input type="range">` sliders. Each slider is correctly labeled, fully functional, and accessible. The `<legend>` will appear as plain text, still providing context for the group of inputs that follow. This ensures the form remains usable and understandable for all users, regardless of browser support, without requiring JavaScript polyfills for basic functionality.
+
+Setting `disabled` on individual `<input type="range">` elements works as expected in non-supporting browsers. When `<rangegroup>` is supported, its `disabled` attribute provides the additional capability of disabling all handles at once.
 
 ### Design Consideration: `range` vs. `number` inputs
 
