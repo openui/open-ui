@@ -168,6 +168,46 @@ In a supporting browser this still renders as the `<rangegroup>` slider (one thu
 
 The `<rangegroup>` element presents child ranges as handles on a common track, while maintaining the individual inputs for form submission and JavaScript interaction.
 
+### Content Model
+
+A `<rangegroup>` may contain an optional `<legend>` as its first element child, followed by [flow content](https://html.spec.whatwg.org/multipage/dom.html#flow-content).
+
+#### Content Restrictions
+
+The following restrictions apply throughout the group's descendants:
+
+- No nested `<rangegroup>` or `<form>` elements.
+- No [interactive content](https://html.spec.whatwg.org/multipage/dom.html#interactive-content) except `<input type="range">` handles and `<label>` elements for those handles, outside the group legend. Other input types, buttons, links, and other interactive widgets belong outside the group.
+- No `<iframe>`, `<embed>`, `<object>`, `<audio>`, or `<video>` elements, even without controls. Non-interactive images and SVG illustrations may accompany descriptions or labels.
+- No editing hosts or elements with a `tabindex` attribute except the range inputs. These restrictions also apply to custom-element wrappers.
+- At most one direct-child `<legend>`, in the first position described above. Its content must be [phrasing content](https://html.spec.whatwg.org/multipage/dom.html#phrasing-content), with no interactive descendants, editing hosts, or descendants with `tabindex`. The exceptions for range inputs and their labels do not apply inside this legend.
+
+These restrictions apply alongside each descendant's own content model. Script-supporting elements remain permitted where HTML allows them. Only participating range inputs supply thumbs; supporting content does not become a thumb or a segment. Shadow-tree and slot participation remain a separate question in [#1542](https://github.com/openui/open-ui/issues/1542).
+
+For example, the description and output below are supporting content, while the two wrapped inputs supply the handles:
+
+```html
+<rangegroup min="0" max="100" aria-describedby="budget-help">
+    <legend>Budget</legend>
+    <p id="budget-help">Choose a minimum and maximum.</p>
+    <div class="handles">
+        <label>Minimum <input id="budget-min" type="range" name="minimum" value="25" /></label>
+        <label>Maximum <input id="budget-max" type="range" name="maximum" value="75" /></label>
+    </div>
+    <output for="budget-min budget-max">25 to 75</output>
+</rangegroup>
+```
+
+Authors update the output as the input values change. A separate exact-value number input, help link, or help button can be placed next to the group.
+
+#### Handling Non-conforming Content
+
+Non-conforming content does not, by itself, cause the UA to remove or reparent descendants, or make them inert or unfocusable. Normal [disabledness rules](#disabled-state) still apply. Non-range controls do not gain handles; neither they nor non-participating range inputs contribute to the [all-thumbs-disabled condition](#all-thumbs-disabled).
+
+Following [fieldset's caption and disabledness rules](https://html.spec.whatwg.org/multipage/form-elements.html#the-fieldset-element), the first direct-child `<legend>` in tree order supplies the group caption and the [disabledness exemption](#legend-contents), even when it is not the first element child. Later legends supply neither.
+
+For nested groups constructed by markup or script, the proposed recovery rule is nearest DOM-ancestor ownership: a range input supplies a thumb and contributes to aggregate disabledness only in its nearest `<rangegroup>`. Each group renders a separate slider with its own track and participating thumbs. Tab and Shift+Tab follow normal sequential focus navigation, including focusable thumbs in both groups. Arrow keys adjust the focused thumb within its owning group. Disabledness across nested groups follows the [descendant inheritance rules](#descendant-disabledness).
+
 ### Empty `<rangegroup>`
 
 A group of **zero** is also valid. A `<rangegroup>` that contains no `<input type="range">` renders **an empty track**: the track is painted as normal, with no thumbs on it ([#1515](https://github.com/openui/open-ui/issues/1515), [telecon 10 Sep 2026](https://www.w3.org/2026/09/10-openui-minutes.html)).
@@ -301,11 +341,13 @@ When a user navigates into a `<rangegroup>` for the first time (focusing the fir
 
 ## Disabled State
 
-The `<rangegroup>` element supports the `disabled` attribute, following the same propagation model as `<fieldset>`. This provides both group-level and individual-handle control over interactivity.
+This proposal extends HTML's [disabled form-control rules](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#enabling-and-disabling-form-controls:-the-disabled-attribute) to `<rangegroup>`, using [fieldset-style inheritance](https://html.spec.whatwg.org/multipage/form-elements.html#the-fieldset-element) for descendant form controls and preserving each control's own `disabled` attribute. The rules below apply to both conforming and non-conforming content.
 
 ### Group-Level Disabling
 
-When the `disabled` attribute is set on the `<rangegroup>` element, the entire control becomes non-interactive. All thumbs are removed from the tab order, pointer interactions on the track and thumbs are ignored, and the contained inputs are excluded from form submission.
+A `<rangegroup>` is disabled when it has its own `disabled` attribute or inherits disabledness from a disabled ancestor `<fieldset>` or an explicitly disabled ancestor `<rangegroup>`, subject to the [first-legend exceptions](#legend-contents). The separate [all-thumbs-disabled condition](#all-thumbs-disabled) can also disable the group.
+
+Under this proposal, a disabled `<rangegroup>` is [actually disabled](https://html.spec.whatwg.org/multipage/semantics-other.html#concept-element-disabled) and matches `:disabled`. Pointer interactions on the shared track and participating thumbs are ignored.
 
 ```html
 <rangegroup disabled>
@@ -323,7 +365,11 @@ When the `disabled` attribute is set on the `<rangegroup>` element, the entire c
 
 The track and all thumbs should be rendered in a visually distinct disabled style (e.g., reduced opacity) to communicate the non-interactive state.
 
-### Individual Thumb Disabling
+### Descendant Disabledness
+
+An explicit `disabled` attribute on a `<rangegroup>` disables descendant form controls, including range inputs, other input types, buttons, selects, textareas, and form-associated custom elements, subject to the [first-legend exception](#legend-contents). This inheritance crosses nested rangegroups rather than stopping at the nearest group. Controls' own `disabled` attributes and applicable disabled ancestor fieldsets still take effect.
+
+#### Individual Thumb Disabling
 
 The `disabled` attribute can also be set on individual `<input type="range">` elements within a `<rangegroup>`. A disabled thumb is locked at its current value, removed from the tab order, and cannot be moved by pointer or keyboard. Other thumbs in the group remain fully interactive.
 
@@ -341,23 +387,17 @@ The `disabled` attribute can also be set on individual `<input type="range">` el
 </rangegroup>
 ```
 
+#### Legend Contents
+
+`<fieldset disabled>` deliberately [does not disable form controls inside its first `<legend>`](https://html.spec.whatwg.org/multipage/form-elements.html#the-fieldset-element), which supports the "checkbox in the legend enables the fieldset" pattern. The [rangegroup content model](#content-model) requires non-interactive phrasing content in the group legend. For non-conforming markup, the proposed recovery rule follows fieldset: form controls inside the first direct-child legend do not receive disabledness from that rangegroup. Later legends and legends nested inside wrappers do not provide this exemption. Controls' own `disabled` attributes and applicable disabled ancestors remain effective. Range inputs inside the legend still participate.
+
+The exception is evaluated separately for each ancestor's disabled contribution. An inner group's legend does not exempt a control from an outer group's disabledness.
+
 ### All Thumbs Disabled
 
 If a `<rangegroup>` has at least one participating range input and **all** of its participating range inputs are disabled, whether individually or through inherited disabledness, the group itself is effectively disabled. An empty group is not automatically disabled.
 
 When all participating inputs are disabled, the group matches `:disabled` and its track uses disabled styling. This does not change the group's `disabled` attribute or propagate disabledness to other descendants.
-
-### State Persistence
-
-If a `<rangegroup>` is disabled and later re-enabled (by removing the `disabled` attribute), any child inputs that were individually disabled before the group was disabled retain their own `disabled` state. This matches the standard behavior of `<fieldset>` with its child form controls.
-
-### Legend Contents
-
-`<fieldset disabled>` deliberately [does not disable form controls inside its first `<legend>`](https://html.spec.whatwg.org/multipage/form-elements.html#the-fieldset-element), which is what makes the "checkbox in the legend enables the fieldset" pattern work. Because `<rangegroup>` is expected to contain only range handles, we propose the simpler rule: the `<legend>` of a `<rangegroup>` should not contain form controls. If it does, matching the `<fieldset>` exception is the safer default.
-
-### Progressive Enhancement
-
-This behavior aligns well with progressive enhancement. In a non-supporting browser, setting `disabled` on individual `<input type="range">` elements works as expected with standard HTML semantics. When `<rangegroup>` is supported, its `disabled` attribute provides the additional capability of disabling all handles at once.
 
 ## Progressive Enhancement
 
@@ -384,6 +424,8 @@ For example, consider a price range selector:
 **In a supporting browser:** This renders as a single slider track with two draggable handles, labeled "Minimum Price" and "Maximum Price", under a group heading of "Price Range". A `<rangegroup>` with one child range likewise still shows that unified slider (one thumb), not a collapsed or hidden control.
 
 **In a non-supporting browser:** This renders as two separate, standard `<input type="range">` sliders. Each slider is correctly labeled, fully functional, and accessible. The `<legend>` will appear as plain text, still providing context for the group of inputs that follow. This ensures the form remains usable and understandable for all users, regardless of browser support, without requiring JavaScript polyfills for basic functionality.
+
+Setting `disabled` on individual `<input type="range">` elements works as expected in non-supporting browsers. When `<rangegroup>` is supported, its `disabled` attribute provides the additional capability of disabling all handles at once.
 
 ### Design Consideration: `range` vs. `number` inputs
 
@@ -905,6 +947,7 @@ The following items have been discussed in Open UI telecons. GitHub issues may r
 - **Value tooltips / bubbles** ([#1523](https://github.com/openui/open-ui/issues/1523), [telecon 8 Oct 2026](https://www.w3.org/2026/10/08-openui-minutes.html)): **Resolved:** remove built-in tooltips by default and do not introduce a dedicated tooltip pseudo-element in v1. Custom tooltips are authored using modern platform capabilities like CSS Anchor Positioning with `<output>` or `<label>`, keeping full control over styling, DOM accessibility, and number formatting. See [Visual Presentation of Labels](#visual-presentation-of-labels).
 - **Thumb index follows DOM order** ([#1524](https://github.com/openui/open-ui/issues/1524), [telecon 8 Oct 2026](https://www.w3.org/2026/10/08-openui-minutes.html)): **Resolved:** the index `n` in `::slider-thumb(n)` follows the DOM order of the child `<input type="range">` elements, reflowing when elements are inserted or removed. Further microsyntax exploration (such as `An+B`) remains open. See [Pseudo-elements](#pseudo-elements).
 - **Vertical orientation and writing modes** ([#1525](https://github.com/openui/open-ui/issues/1525), [telecon 8 Oct 2026](https://www.w3.org/2026/10/08-openui-minutes.html)): **Resolved:** wait for CSSWG on how attributes vs `writing-mode` resolve for range inputs generally; `<rangegroup>` follows whatever `<input type="range">` supports. Child inputs do not have independent orientations or frames. See [Considerations and Open Questions](#considerations-and-open-questions).
+- **Content-model constraints** ([#1541](https://github.com/openui/open-ui/issues/1541#issuecomment-7019655303)): **Resolved:** nested rangegroups are non-conforming, and the group legend's descendants should be non-interactive phrasing content. The broader allowed-content model and recovery behavior are described in [Content Model](#content-model).
 
 ## Considerations and Open Questions
 
