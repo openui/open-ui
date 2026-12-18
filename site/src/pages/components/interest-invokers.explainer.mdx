@@ -21,7 +21,7 @@ When you write `@mfreed7` or `#743` on Github, the text is automatically upgrade
 <img src="/images/github-profile-hovercard.png" width="400" alt="Github profile hovercard" />
 
 
-In a [survey](https://docs.google.com/spreadsheets/d/11Bt_FCAqu1hd5llGRGpzgwlgHaqLmOC4SJEMRtNQY-g/edit?gid=0) of the top 50 sites by traffic, 94+% of them include hover-triggering functionality like this, ranging from small text-based tooltips to large interactive hovercards with useful links and buttons. However, implementing this behavior takes a remarkable amount of work and code. Careful attention must be paid to managing mouse hover and de-hover states, keeping track of hover delays and states, implementing keyboard activation, getting accessibility right, and all of the related interactions. As a result, many developers' implementations aren't accessible to keyboard users (about 50% of the sites we surveyed), and virtually none are accessible to touchscreen users. As a result, **mouse users have access to significantly more functionality and information than users who do not use a mouse**. The User Agent should provide this functionality natively, so that developers don't have to keep re-inventing this wheel and/or leaving behind their non-mouse users.
+In a [survey](https://docs.google.com/spreadsheets/d/11Bt_FCAqu1hd5llGRGpzgwlgHaqLmOC4SJEMRtNQY-g/edit?gid=0) of the top 50 sites by traffic, 94% (33 of 35 surveyable sites) include hover-triggering functionality like this, ranging from small text-based tooltips to large interactive hovercards with useful links and buttons. However, implementing this behavior takes a remarkable amount of work and code. Careful attention must be paid to managing mouse hover and de-hover states, keeping track of hover delays and states, implementing keyboard activation, getting accessibility right, and all of the related interactions. As a result, many developers' implementations aren't accessible to keyboard users (54%, 7 of 13 surveyed examples), and virtually none (8%, 1 of 13) are accessible to touchscreen users. As a result, **mouse users have access to significantly more functionality and information than users who do not use a mouse**. The User Agent should provide this functionality natively, so that developers don't have to keep re-inventing this wheel and/or leaving behind their non-mouse users.
 
 ## The Pitch in Code
 
@@ -60,7 +60,7 @@ There are myriad use cases for the behaviors provided by the `interestfor` API. 
 
 Some of these occur when showing interest in links, and some when showing interest in buttons. While "More info" and "Page preview" might look/seem similar or the same, they are different in one critical way: page previews show some kind of "preview" of the page you will navigate to if you actually *click* the same link. In contrast, "more info" hovercards show more info about something, while actually *clicking* that same link or button does not navigate the page or transition to another screen. For example, the Google Chat information hovercard shows details about the person or group the user showed interest in; clicking that same button (actually a `<div>` with click handlers) opens a separate action menu for the person/group.
 
-<img src='/images/interesttarget-use-cases.png' width="800" alt='Series of screenshots covering examples of each of the mentioned common categories on Reddit, Instagram, Facebook, GitHub, Wikipedia, Google Chat, Google Maps, ChatGPT, Target and Aritzia' />
+<img src='/images/interesttarget-use-cases.png' width="800" alt='Series of screenshots covering examples of each of the mentioned common categories on Reddit, Instagram, Facebook, GitHub, Wikipedia, Google Chat, Google Maps, ChatGPT, Temu and Aritzia' />
 
 The following image shows the same sites as the image above, overlayed with their keyboard and touchscreen support:
 
@@ -86,9 +86,9 @@ This section is not meant to pick on Wikipedia at all - the site has obviously g
 ### Survey conclusions
 
 There are three important conclusions:
- 1. Almost every production site has some sort of hover-triggered UX.
- 2. While all support mouse-hover, many don't support keyboard activation. Those sites that **do** support keyboard activation each have a bespoke implementation and methodology that developers had to manually create, and that users have to separately learn.
- 3. Only one of the sites surveyed offered any support for touchscreen users.
+ 1. Almost every production site has some sort of hover-triggered UX: 94% (33 of 35) of the surveyable top sites.
+ 2. While all support mouse-hover, 54% (7 of 13) of the surveyed examples don't support keyboard activation. The 46% that **do** support keyboard activation each have a bespoke implementation and methodology that developers had to manually create, and that users have to separately learn.
+ 3. Only 8% (1 of 13) of the surveyed examples offered any support for touchscreen users.
 
 
 ## HIDs and Interest
