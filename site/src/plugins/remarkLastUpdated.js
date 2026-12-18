@@ -13,10 +13,7 @@ function gitDate(args, filePath) {
 }
 
 const repoRoot = git('git rev-parse --show-toplevel')
-const remoteUrl = git('git remote get-url origin')
-const githubBase = remoteUrl
-  ?.replace(/\.git$/, '')
-  .replace(/^git@github\.com:/, 'https://github.com/')
+const githubBase = 'https://github.com/openui/open-ui'
 
 /**
  * Remark plugin that:
@@ -63,7 +60,7 @@ export function remarkLastUpdated() {
       if (date) fm.lastUpdated = date
     }
 
-    if (!fm.historyUrl && githubBase && repoRoot) {
+    if (!fm.historyUrl && repoRoot) {
       const relativePath = filePath.replace(repoRoot + '/', '')
       fm.historyUrl = `${githubBase}/commits/main/${relativePath}`
     }
