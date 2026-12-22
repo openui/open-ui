@@ -5,7 +5,8 @@
 
 .component-name-matrix[role='region'][aria-labelledby][tabindex] {
     contain: inline-size;
-    max-height: 80vh;
+    /* Leaves room for the site header and page title, so the horizontal scrollbar is on screen */
+    max-height: max(20rem, calc(100vh - 19rem));
     overflow: auto;
 }
 
