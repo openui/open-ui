@@ -35,12 +35,13 @@ The proposed IDL for the Openable API is:
 ```webidl
 [Exposed=Window]
 partial interface HTMLElement {
-  [Reflect] attribute boolean openable;
+  [Reflect] attribute DOMString? openable;
+  [Reflect] attribute DOMString name;
 
   undefined openOpenable(optional OpenOpenableOptions options = {});
   undefined closeOpenable();
   boolean toggleOpenable(optional ToggleOpenableOptions options = {});
-  attribute boolean? defaultOpen;
+  attribute boolean? initiallyOpen;
 }
 
 dictionary OpenOpenableOptions {
@@ -54,7 +55,7 @@ dictionary ToggleOpenableOptions : OpenOpenableOptions {
 
 ### HTML Content Attribute
 
-A new boolean content attribute, **`openable`**, controls the behavior.
+A new enumerated content attribute, **`openable`**, controls the behavior. The empty value gives the default behavior, while `searchable` also enables [find in page support](#find-in-page-support).
 
 So this markup represents openable content:
 
@@ -64,7 +65,7 @@ So this markup represents openable content:
 
 As written above, the `<div>` will be rendered `display:none` by the UA stylesheet, meaning it will not be shown when the page is loaded. To open the openable, one of several methods can be used: [declarative triggering](#declarative-triggers), [JavaScript triggering](#javascript-trigger).
 
-The `openable` content attribute will be [reflected](https://html.spec.whatwg.org/#reflect) as a boolean IDL attribute.
+The `openable` content attribute will be [reflected](https://html.spec.whatwg.org/#reflect) as a nullable string IDL attribute, with `null` indicating that the attribute is absent.
 
 This not only allows developer ease-of-use from JavaScript, but also allows for a feature detection mechanism:
 
@@ -80,20 +81,20 @@ There are several ways to "open" an openable, and they are discussed in this sec
 
 #### Page Load Trigger
 
-As mentioned above, a `<div openable>` will be hidden by default. If it is desired that the openable should be shown automatically upon page load, the `defaultopen` attribute can be applied:
+As mentioned above, a `<div openable>` will be hidden by default. If it is desired that the openable should be shown automatically upon page load, the `initiallyopen` attribute can be applied:
 
 ```html
-<div openable defaultopen></div>
+<div openable initiallyopen></div>
 ```
 
 In this case, the UA will immediately call `openOpenable()` on the element, as it is parsed.
 
-The `defaultopen` content attribute can also be accessed via JavaScript:
+The `initiallyopen` content attribute can also be accessed via JavaScript:
 
 ```javascript
-const currentDefaultOpen = myDiv.defaultOpen;
-myDiv.defaultOpen = true;
-myDive.hasAttribute('defaultopen') === true;
+const currentInitiallyOpen = myDiv.initiallyOpen;
+myDiv.initiallyOpen = true;
+myDiv.hasAttribute('initiallyopen') === true;
 ```
 
 #### Declarative Triggers
@@ -131,7 +132,7 @@ openable.closeOpenable()
 openable.toggleOpenable()
 ```
 
-Calling `openOpenable()` on an element that has an `openable` attribute will cause the UA to remove the `display:none` rule from the element. Calling `closeOpenable()` on an open openable will re-apply `display:none`.
+Calling `openOpenable()` on an element that has an `openable` attribute will cause the UA to remove the styles that hide it when closed. Calling `closeOpenable()` on an open openable will re-apply those styles.
 
 There are conditions that will cause `openOpenable()`, `closeOpenable()`, and `toggleOpenable()` to throw an exception:
 
@@ -139,14 +140,14 @@ There are conditions that will cause `openOpenable()`, `closeOpenable()`, and `t
 
 ### CSS Pseudo Class
 
-When an openable is open, it will match the `:open` pseudo class:
+When an openable is open, it will match the `:openable-open` pseudo class:
 
 ```javascript
 const openable = document.createElement('div')
-openable.openable = true;
-openable.matches(':open') === false
+openable.openable = '';
+openable.matches(':openable-open') === false
 openable.openOpenable()
-openable.matches(':open') === true
+openable.matches(':openable-open') === true
 ```
 
 ### Open vs Closed Openables
@@ -154,16 +155,16 @@ openable.matches(':open') === true
 As explained in more detail below, the styling rules manage "open" vs. "closed" via these UA stylesheet rules:
 
 ```css
-[openable]{...}:not(:open) {
+[openable]:not([openable=searchable]):not(:openable-open) {
   display: none;
 }
 ```
 
-The above rules mean that an openable, when not "open", has `display:none` applied, and that style is removed when one of the methods above is used to open the openable. Note that the `display:none` UA stylesheet rule is not `!important`. In other words, developer style rules can be used to override this UA style to make a not-open openable visible in the page. Care must be taken, if the `display` property is set by developer CSS, to ensure the openable visibility isn't adversely affected. For example, developer CSS could do this:
+The above rule hides a closed, non-searchable openable with `display:none`, and that style is removed when one of the methods above is used to open the openable. Note that the `display:none` UA stylesheet rule is not `!important`. In other words, developer style rules can be used to override this UA style to make a not-open openable visible in the page. Care must be taken, if the `display` property is set by developer CSS, to ensure the openable visibility isn't adversely affected. For example, developer CSS could do this:
 
 ```css
 /* Make the openable a flexbox but only when its open: */
-[openable]:open {
+[openable]:openable-open {
   display: flex;
 }
 ```
@@ -176,13 +177,13 @@ The UA stylesheet for openables will look like this:
 
 ```css
 /** Hide the contents of the openable when it's not open */
-[openable]:not([hidden=until-found]):not(:open) {
+[openable]:not([openable=searchable]):not(:openable-open) {
   display: none;
 }
 
-/** Revert hidden=until-found's style when the openable is open */
-[openable][hidden=until-found]:open {
-  content-visibility: revert;
+/** Keep closed searchable openables available to find in page */
+[openable=searchable]:not(:openable-open) {
+  content-visibility: hidden;
 }
 ```
 
@@ -211,16 +212,25 @@ If an openable currently contains focus and is closed such as by a contained but
 
 ## Behaviors
 
-### Find in page support
+### Exclusive openables
 
-Elements hidden with `display:none` are not exposed to find in page functionality nor text fragment links. To support use cases where this is desirable, openables support
-the `hidden=until-found` attribute. When these are used together, the UA will not apply `display:none` to the element, but will instead use the `content-visibility: hidden` from the hidden attribute styles.
-
-Unlike when `hidden=until-found` is used on its own, the browser will *not* remove the `hidden` attribute once the element is found in the page, instead the content-visibility style is reverted through CSS.
-This allows the element to maintain find-in-page support if it's opened and collapsed again.
+Openables with the same non-empty `name` in the same tree form an exclusive group, like [`details` elements](/components/accordion.explainer). Opening one closes any other open openable in the group. Without a `name`, openables can be opened independently.
 
 ```html
-<div id="findable-openable" hidden="until-found" openable>
+<button commandfor="shipping" command="toggle-openable">Shipping</button>
+<button commandfor="returns" command="toggle-openable">Returns</button>
+<div id="shipping" openable name="product-info">Shipping information</div>
+<div id="returns" openable name="product-info">Returns information</div>
+```
+
+### Find in page support
+
+Elements hidden with `display:none` are not exposed to find in page functionality nor text fragment links. To support use cases where this is desirable, authors can use `openable="searchable"`. The UA will hide the element's contents using `content-visibility: hidden` instead of applying `display:none` to the element.
+
+When a match is found, the browser opens the openable.
+
+```html
+<div id="findable-openable" openable="searchable">
   Searchable hidden contents
 </div>
 ```
@@ -286,7 +296,7 @@ Many decisions and choices were made in the design of this API, and those decisi
 
 TODO
 
-An alternate to the `defaultopen` attribute could be to allow the `openable` attribute to declare its initial state.  E.g., `<div openable="open">` or similar.  
+An alternate to the `initiallyopen` attribute could be to allow the `openable` attribute to declare its initial state.  E.g., `<div openable="open">` or similar.
 
 ### Why a content attribute?
 
@@ -311,8 +321,5 @@ Should JS methods throw under various circumstances:
 Should certain elements be disallowed?
   - For example, should a `<details>` or `<dialog>` be excluded?
 
-Should we use a new pseudo class instead of `:open` as this might conflict with other `:open` scenarios?
-  - Popover uses `:popover-open` for example.
-
-Does defaultOpen as a separate attribute make sense or should it be a value for the openable attribute?
-  - What if we want defaultopen in future for popover?
+Does `initiallyopen` as a separate attribute make sense or should it be a value for the `openable` attribute?
+  - If `initiallyopen` is also supported for popovers in future, which mode should it use on an element with both `popover` and `openable`?
